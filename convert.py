@@ -2,13 +2,17 @@
 Konvertiert Bilder aus assets/ in druckfertige Formate (300 DPI) und speichert sie in output/.
 
 Formate:
-  3:2 / 2:3  → 45,2 × 30,5 cm  (5339 × 3602 px)
-  1:1        → 30,5 × 30,5 cm  (3602 × 3602 px)
-  Sonstige   → Lange Seite 45,2 cm, kurze Seite mit weißem Rand auf 30,5 cm auffüllen
+  3:2 / 2:3  -> 45,2 x 30,5 cm  (5339 x 3602 px)
+  1:1        -> 30,5 x 30,5 cm  (3602 x 3602 px)
+  Sonstige   -> Lange Seite 45,2 cm, kurze Seite mit weissem Rand auf 30,5 cm auffuellen
 """
 
+import sys
+import unicodedata
 from pathlib import Path
 from PIL import Image, ImageOps
+
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 Image.MAX_IMAGE_PIXELS = None  # Kein Limit für große Druckdateien
 
@@ -89,13 +93,22 @@ def main():
         print("Keine Bilder in assets/ gefunden.")
         return
 
+    counts: dict[str, int] = {"3:2": 0, "1:1": 0, "special": 0}
+
     for img_path in images:
         out_path = output_dir / (img_path.stem + ".jpg")
         fmt = convert_image(img_path, out_path)
-        size_info = f"{LONG_PX}×{SHORT_PX}" if fmt in ("3:2", "special") else f"{SHORT_PX}×{SHORT_PX}"
-        print(f"  {img_path.name:<40} [{fmt:>7}]  →  {out_path.name}  ({size_info} px)")
+        counts[fmt] += 1
+        size_info = f"{LONG_PX}x{SHORT_PX}" if fmt in ("3:2", "special") else f"{SHORT_PX}x{SHORT_PX}"
+        print(f"  {img_path.name:<40} [{fmt:>7}]  ->  {out_path.name}  ({size_info} px)")
 
-    print(f"\n✓ {len(images)} Bild(er) konvertiert  →  output/")
+    print(f"\n{'-' * 60}")
+    print(f"  {'Total':<20} {len(images):>3} image(s)")
+    print(f"  {'3:2 / 2:3':<20} {counts['3:2']:>3} image(s)  ->  {LONG_PX}x{SHORT_PX} px  (45.2 x 30.5 cm)")
+    print(f"  {'1:1':<20} {counts['1:1']:>3} image(s)  ->  {SHORT_PX}x{SHORT_PX} px  (30.5 x 30.5 cm)")
+    print(f"  {'Special':<20} {counts['special']:>3} image(s)  ->  {LONG_PX}x{SHORT_PX} px  (long side full, padded)")
+    print(f"{'-' * 60}")
+    print(f"  Output  ->  output/  @{DPI} DPI")
 
 
 if __name__ == "__main__":
