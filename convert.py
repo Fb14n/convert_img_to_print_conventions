@@ -28,13 +28,24 @@ def detect_format(w: int, h: int) -> str:
     return "special"
 
 
-def place_on_canvas(img: Image.Image, canvas_w: int, canvas_h: int) -> Image.Image:
-    """Skaliert img so, dass es in canvas_w × canvas_h passt, und zentriert es auf weißem Hintergrund."""
-    img.thumbnail((canvas_w, canvas_h), Image.LANCZOS)
-    canvas = Image.new("RGB", (canvas_w, canvas_h), (255, 255, 255))
-    offset_x = (canvas_w - img.width) // 2
-    offset_y = (canvas_h - img.height) // 2
-    canvas.paste(img, (offset_x, offset_y))
+def pad_short_side(img: Image.Image, is_landscape: bool) -> Image.Image:
+    """Skaliert die lange Seite auf LONG_PX und füllt nur die kurze Seite mit Weiß auf SHORT_PX auf."""
+    if is_landscape:
+        # Breite (lange Seite) → LONG_PX, Höhe skaliert proportional
+        new_w = LONG_PX
+        new_h = round(img.height * LONG_PX / img.width)
+        resized = img.resize((new_w, new_h), Image.LANCZOS)
+        canvas = Image.new("RGB", (LONG_PX, SHORT_PX), (255, 255, 255))
+        pad_top = (SHORT_PX - new_h) // 2
+        canvas.paste(resized, (0, pad_top))
+    else:
+        # Höhe (lange Seite) → LONG_PX, Breite skaliert proportional
+        new_h = LONG_PX
+        new_w = round(img.width * LONG_PX / img.height)
+        resized = img.resize((new_w, new_h), Image.LANCZOS)
+        canvas = Image.new("RGB", (SHORT_PX, LONG_PX), (255, 255, 255))
+        pad_left = (SHORT_PX - new_w) // 2
+        canvas.paste(resized, (pad_left, 0))
     return canvas
 
 
@@ -59,10 +70,7 @@ def convert_image(input_path: Path, output_path: Path) -> str:
             result = img.resize((SHORT_PX, LONG_PX), Image.LANCZOS)
 
     else:  # Sonderformat: lange Seite auf 45,2 cm, kurze Seite mit weißem Rand auf 30,5 cm
-        if is_landscape:
-            result = place_on_canvas(img, LONG_PX, SHORT_PX)
-        else:
-            result = place_on_canvas(img, SHORT_PX, LONG_PX)
+        result = pad_short_side(img, is_landscape)
 
     result.save(output_path, dpi=(DPI, DPI), quality=95)
     return fmt
